@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VA ลงทุน</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#171e29" media="(prefers-color-scheme: dark)">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+</head>
+<body>
+  <header class="sync-bar">
+    <span id="sync-status" class="sync-status">ยังไม่ได้เชื่อม GitHub</span>
+    <details id="github-panel" class="github-panel">
+      <summary>เชื่อม GitHub</summary>
+      <label for="gh-owner">owner</label>
+      <input id="gh-owner" type="text" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <label for="gh-repo">repo</label>
+      <input id="gh-repo" type="text" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <label for="gh-token">token</label>
+      <input id="gh-token" type="password" autocomplete="new-password">
+      <button id="gh-save" type="button">บันทึกและซิงค์</button>
+    </details>
+  </header>
+  <main id="app"></main>
+  <nav id="nav" class="nav" aria-label="เมนูหลัก"></nav>
+  <script type="module" src="src/ui/app.js"></script>
+  <script>
+    // Optional offline support; a failure here must never affect the app.
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        try { navigator.serviceWorker.register('./sw.js').catch(() => {}); } catch (e) { /* ignore */ }
+      });
+    }
+  </script>
+</body>
+</html>
