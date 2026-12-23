@@ -3,6 +3,8 @@ export const MAX_CSV_CHARS = 2 * 1024 * 1024;
 export const MAX_ROWS = 20000;
 const MAX_ERRORS = 200;
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})(?:[T ].*)?$/;
+const SLASH_RE = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
+const DATE_HEADERS = ['date', 'วันเดือนปี', 'วันที่'];
 const MONTHS = { '1M': 1, '3M': 3, '6M': 6, '1Y': 12 };
 
 function validDate(y, m, d) {
@@ -34,7 +36,35 @@ export function isValidISODate(s) {
 }
 
 function fatalResult(msg) {
-  return { rows: [], errors: [], errorCount: 0, truncatedNote: null, fatal: msg, column: null };
+  return { rows: [], errors: [], errorCount: 0, truncatedNote: null, dateNote: null, fatal: msg, column: null };
+}
+
+// Order of the 12/23/2026 style dates of one file: 'mdy' | 'dmy' | 'either' | 'mixed', or null without any.
+function slashOrder(values) {
+  let first = false;
+  let second = false;
+  let any = false;
+  for (const v of values) {
+    const m = SLASH_RE.exec(v);
+    if (!m) continue;
+    any = true;
+    if (+m[1] > 12) first = true;
+    if (+m[2] > 12) second = true;
+  }
+  if (!any) return null;
+  if (first && second) return 'mixed';
+  if (first) return 'dmy';
+  return second ? 'mdy' : 'either';
+}
+
+// -> 'YYYY-MM-DD' or null.
+function toISO(value, order) {
+  const iso = DATE_RE.exec(value);
+  if (iso) return validDate(+iso[1], +iso[2], +iso[3]) ? `${iso[1]}-${iso[2]}-${iso[3]}` : null;
+  const s = SLASH_RE.exec(value);
+  if (!s) return null;
+  const [month, day] = order === 'dmy' ? [s[2], s[1]] : [s[1], s[2]];
+  return validDate(+s[3], +month, +day) ? `${s[3]}-${month.padStart(2, '0')}-${day.padStart(2, '0')}` : null;
 }
 
 export function parsePriceCsv(text) {
@@ -46,12 +76,18 @@ export function parsePriceCsv(text) {
   if (h >= lines.length) return fatalResult('ไม่มีข้อมูล CSV');
   const delim = lines[h].includes('\t') ? '\t' : ',';
   const header = splitLine(lines[h], delim).map((s) => s.toLowerCase().replace(/^\uFEFF/, ''));
-  const dateIdx = header.indexOf('date');
+  const dateIdx = header.findIndex((n) => DATE_HEADERS.includes(n));
   if (dateIdx < 0) return fatalResult('ไม่พบคอลัมน์ Date ในแถวหัวตาราง');
   let priceIdx = header.findIndex((n) => /^adj[ _]?close$/.test(n));
   let column = 'Adj Close';
-  if (priceIdx < 0) { priceIdx = header.indexOf('close'); column = 'Close'; }
+  for (const [name, label] of [['ราคาปิดปรับปรุง', 'ราคาปิดปรับปรุง'], ['close', 'Close'], ['ปิด', 'ปิด']]) {
+    if (priceIdx < 0) { priceIdx = header.indexOf(name); column = label; }
+  }
   if (priceIdx < 0) return fatalResult('ไม่พบคอลัมน์ Adj Close หรือ Close ในแถวหัวตาราง');
+
+  const order = slashOrder(lines.slice(h + 1).map((l) => splitLine(l, delim)[dateIdx] || ''));
+  if (order === 'mixed') return fatalResult('วันที่ในไฟล์สลับรูปแบบกัน (วัน/เดือน กับ เดือน/วัน) จึงยังไม่นำเข้า');
+  const dateNote = order === 'either' ? 'อ่านวันที่แบบ เดือน/วัน/ปี ตรวจช่วงวันที่ด้านบนว่าถูกต้อง' : null;
 
   const byDate = new Map();
   const errors = [];
@@ -62,18 +98,18 @@ export function parsePriceCsv(text) {
     const line = i + 1;
     const f = splitLine(lines[i], delim);
     if (f.length <= Math.max(dateIdx, priceIdx)) { err(line, 'จำนวนคอลัมน์ไม่ครบ'); continue; }
-    const m = DATE_RE.exec(f[dateIdx]);
-    if (!m || !validDate(+m[1], +m[2], +m[3])) { err(line, 'วันที่ต้องเป็นรูปแบบ YYYY-MM-DD'); continue; }
+    const date = toISO(f[dateIdx], order);
+    if (!date) { err(line, 'วันที่ต้องเป็นรูปแบบ YYYY-MM-DD หรือ 12/31/2026'); continue; }
     const raw = f[priceIdx].replace(/^\$/, '');
     const cleaned = /^\d{1,3}(,\d{3})+(\.\d+)?$/.test(raw) ? raw.replace(/,/g, '') : raw;
     const close = /^\d*\.?\d+(?:[eE][+-]?\d+)?$|^\d+\.$/.test(cleaned) ? Number(cleaned) : NaN;
     if (!Number.isFinite(close) || close <= 0) { err(line, 'ราคาปิดต้องเป็นตัวเลขมากกว่า 0'); continue; }
-    byDate.set(`${m[1]}-${m[2]}-${m[3]}`, close);
+    byDate.set(date, close);
   }
   const rows = [...byDate].map(([date, close]) => ({ date, close })).sort((a, b) => (a.date < b.date ? -1 : 1));
   const truncatedNote = rows.length > MAX_ROWS ? 'มีมากกว่า 20,000 แถว ระบบจะเก็บเฉพาะ 20,000 แถวล่าสุด' : null;
-  if (rows.length === 0) return { rows, errors, errorCount, truncatedNote, fatal: 'ไม่พบแถวข้อมูลที่ใช้ได้', column };
-  return { rows, errors, errorCount, truncatedNote, fatal: null, column };
+  if (rows.length === 0) return { rows, errors, errorCount, truncatedNote, dateNote, fatal: 'ไม่พบแถวข้อมูลที่ใช้ได้', column };
+  return { rows, errors, errorCount, truncatedNote, dateNote, fatal: null, column };
 }
 
 export function mergePrices(existing, incoming) {

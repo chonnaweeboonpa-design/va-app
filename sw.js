@@ -2,7 +2,7 @@
 // Only same-origin requests are handled; api.github.com and every other origin pass through untouched.
 // All URLs are relative so the app works under a GitHub Pages sub-path (/<repo>/).
 const CACHE_PREFIX = 'va-app-';
-const CACHE_NAME = 'va-app-v29';
+const CACHE_NAME = 'va-app-v30';
 
 const PRECACHE = [
   './',

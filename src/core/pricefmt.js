@@ -56,5 +56,13 @@ export function previewSummary(parsed, existing, todayISO) {
     moreErrors: Math.max(0, errorCount - shown.length),
     warnings: priceWarnings(rows, todayISO),
     truncatedNote: p.truncatedNote || null,
+    dateNote: p.dateNote || null,
   };
+}
+
+// The other symbol that a chosen file's name mentions, or null. Guards against loading a file into the wrong card.
+export function otherSymbolIn(fileName, symbol, symbols) {
+  const name = String(fileName).toUpperCase();
+  if (name.includes(symbol)) return null;
+  return symbols.find((s) => s !== symbol && name.includes(s)) || null;
 }

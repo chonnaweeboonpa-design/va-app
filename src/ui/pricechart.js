@@ -1,8 +1,8 @@
 // Reference price section (QQQM / SOXX) for the Overview screen. Information only; never part of the plan maths.
-import { parsePriceCsv, mergePrices, rangeSeries, priceStats, downsample } from '../core/prices.js';
-import { fmtPct, fmtUsd, previewSummary, staleMessage } from '../core/pricefmt.js';
+import { MAX_CSV_CHARS, parsePriceCsv, mergePrices, rangeSeries, priceStats, downsample } from '../core/prices.js';
+import { fmtPct, fmtUsd, otherSymbolIn, previewSummary, staleMessage } from '../core/pricefmt.js';
 import { loadPrices, savePrices, clearPrices } from '../storage/local.js';
-import { el, today } from './dom.js';
+import { el, today, fileButton } from './dom.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const SYMBOLS = [
@@ -13,7 +13,11 @@ const RANGES = [['1M', '1M'], ['3M', '3M'], ['6M', '6M'], ['1Y', '1Y'], ['ALL', 
 const MAX_POINTS = 400;
 const CLEAR_WINDOW_MS = 4000;
 const SECTION_NOTICE = 'ราคาปิดของ ETF เป็นดอลลาร์ ใช้ประกอบเท่านั้น ไม่ใช่ราคากองทุน KKP และไม่เข้าการคำนวณแผน';
-const EMPTY_TEXT = 'ยังไม่มีข้อมูล วางไฟล์ CSV ด้านล่าง';
+const EMPTY_TEXT = 'ยังไม่มีข้อมูล เลือกไฟล์ CSV ด้านล่าง';
+const WAITING_TEXT = 'เลือกไฟล์หรือวางข้อมูลก่อน แล้วปุ่ม "นำเข้า" จะกดได้';
+// Phones label CSV files in several ways; a narrower list greys them out in the picker.
+const CSV_TYPES = '.csv,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,text/plain';
+const CHECK_DELAY_MS = 300;
 
 // Selected range per symbol survives a re-render of the Overview screen.
 const selectedRange = { QQQM: '1Y', SOXX: '1Y' };
@@ -111,54 +115,81 @@ function buildCard(symbol) {
   const area = el('textarea', { rows: 5, placeholder: 'Date,Close\n2026-01-02,123.45' });
   area.id = `csv-${symbol.id}`;
   area.setAttribute('spellcheck', 'false');
-  const areaLabel = el('label', { text: 'วางข้อมูล CSV' });
+  const areaLabel = el('label', { text: 'หรือวางข้อมูล CSV' });
   areaLabel.htmlFor = area.id;
-  const previewBtn = el('button', { type: 'button', className: 'btn', text: 'ตรวจตัวอย่าง' });
+  // Set while the text in the box came from a chosen file.
+  let fileName = '';
+  const pick = fileButton('เลือกไฟล์ CSV', CSV_TYPES, 'btn', async (file) => {
+    status.textContent = '';
+    if (file.size > MAX_CSV_CHARS * 3) { showFatal('ข้อมูลใหญ่เกินไป (เกิน 2 MB)'); return; }
+    let text;
+    try { text = await file.text(); } catch { showFatal('เปิดไฟล์นี้ไม่ได้'); return; }
+    area.value = text;
+    fileName = file.name;
+    check();
+  });
   const importBtn = el('button', { type: 'button', className: 'btn-primary', text: 'นำเข้า' });
   importBtn.disabled = true;
   const clearBtn = el('button', { type: 'button', className: 'btn-danger', text: 'ล้างข้อมูล' });
   const out = el('div', { className: 'price-preview' });
   const status = el('div', { className: 'note' });
   status.setAttribute('role', 'status');
-  const btnRow = el('div', { className: 'price-actions' }, previewBtn, importBtn, clearBtn);
-  card.append(areaLabel, area, btnRow, out, status);
+  const btnRow = el('div', { className: 'price-actions' }, importBtn, clearBtn);
+  card.append(pick, areaLabel, area, out, btnRow, status);
 
   let parsed = null;
   let clearTimer = null;
+  let checkTimer = null;
   const disarmClear = () => {
     if (clearTimer) clearTimeout(clearTimer);
     clearTimer = null;
     clearBtn.textContent = 'ล้างข้อมูล';
   };
-  const invalidatePreview = () => { parsed = null; importBtn.disabled = true; out.replaceChildren(); };
+  const invalidatePreview = () => {
+    clearTimeout(checkTimer);
+    parsed = null;
+    importBtn.disabled = true;
+    out.replaceChildren(el('div', { className: 'note', text: WAITING_TEXT }));
+  };
+  const showFatal = (text) => {
+    invalidatePreview();
+    out.replaceChildren(el('div', { className: 'error', text }));
+  };
 
-  area.addEventListener('input', () => { invalidatePreview(); status.textContent = ''; });
-
-  previewBtn.addEventListener('click', () => {
+  area.addEventListener('input', () => {
+    invalidatePreview();
+    fileName = '';
     status.textContent = '';
+    checkTimer = setTimeout(check, CHECK_DELAY_MS);
+  });
+
+  // Reads the box and shows what would be imported; "นำเข้า" works only after this succeeds.
+  function check() {
+    invalidatePreview();
+    if (area.value.trim() === '') return;
     const p = parsePriceCsv(area.value);
     const s = previewSummary(p, loadPrices(symbol.id), today());
-    out.replaceChildren();
     if (!s.ok) {
-      parsed = null;
-      importBtn.disabled = true;
-      out.append(el('div', { className: 'error', text: s.fatal }));
+      showFatal(s.fatal);
       if (s.errorLines.length) out.append(el('div', { className: 'note', text: s.errorLines.join('\n') }));
       return;
     }
     parsed = p;
     importBtn.disabled = false;
-    out.append(
+    out.replaceChildren(
       el('div', { className: 'note', text: `พบ ${s.count} แถว ช่วงวันที่ ${s.from} ถึง ${s.to} ใช้คอลัมน์ ${s.column}` }),
       el('div', { className: 'note', text: `ใหม่ ${s.added} แถว อัปเดตค่าเดิม ${s.updated} แถว ไม่เปลี่ยน ${s.unchanged} แถว` }),
     );
+    if (s.dateNote) out.append(el('div', { className: 'note', text: s.dateNote }));
+    const other = otherSymbolIn(fileName, symbol.id, SYMBOLS.map((x) => x.id));
+    if (other) out.append(el('div', { className: 'warn', text: `ชื่อไฟล์เป็นของ ${other} แต่ช่องนี้เป็นของ ${symbol.id} ตรวจว่าเลือกไฟล์ถูกก่อนนำเข้า` }));
     if (s.truncatedNote) out.append(el('div', { className: 'warn', text: s.truncatedNote }));
     if (s.errorCount > 0) {
       const more = s.moreErrors > 0 ? `\nและอีก ${s.moreErrors} แถว` : '';
       out.append(el('div', { className: 'warn', text: `ข้ามแถวที่ใช้ไม่ได้ ${s.errorCount} แถว\n${s.errorLines.join('\n')}${more}` }));
     }
     for (const w of s.warnings) out.append(el('div', { className: 'warn', text: w }));
-  });
+  }
 
   importBtn.addEventListener('click', () => {
     if (!parsed || importBtn.disabled) return;
@@ -169,6 +200,7 @@ function buildCard(symbol) {
     }
     const n = parsed.rows.length;
     area.value = '';
+    fileName = '';
     invalidatePreview();
     status.textContent = `นำเข้าแล้ว ${n} แถว`;
     drawChart();
@@ -186,6 +218,7 @@ function buildCard(symbol) {
     drawChart();
   });
 
+  invalidatePreview();
   drawChart();
   return card;
 }
