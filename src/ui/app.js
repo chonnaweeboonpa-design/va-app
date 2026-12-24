@@ -1,6 +1,6 @@
 // App entry: re-exports the store, mounts screens and navigation.
 import { store, hasNewEvents } from '../store.js';
-import { renderCheckin } from './checkin.js';
+import { renderCheckin, navsArrived } from './checkin.js';
 import { renderMoney } from './money.js';
 import { renderRecord } from './record.js';
 import { renderDashboard } from './dashboard.js';
@@ -120,8 +120,10 @@ async function refreshNavs(cfg, token) {
   lastNavAt = Date.now();
   const raw = await createGithubStore({ owner: cfg.owner, repo: cfg.repo, path: 'nav.json', token }).readJson();
   if (!raw) { lastNavAt = 0; return; }
-  const usesNav = current === 'checkin' || current === 'record';
-  if (saveNavs(raw) && usesNav && !dirty && !focusInside(document.getElementById('app'))) redraw();
+  if (!saveNavs(raw)) return;
+  // A form being filled in is never redrawn; check-in only gets its blank NAV fields filled.
+  if (current === 'checkin') navsArrived();
+  else if (current === 'record' && !dirty && !focusInside(document.getElementById('app'))) redraw();
 }
 function sync() {
   lastSyncAt = Date.now();

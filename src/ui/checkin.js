@@ -194,7 +194,12 @@ function renderResult(out, result, minOrder, since, funds) {
   out.append(gapBar(result, funds));
 }
 
+// Set while the check-in form is open: puts newly synced NAV into fields the owner has left blank.
+let fillBlankNavs = () => {};
+export const navsArrived = () => fillBlankNavs();
+
 export function renderCheckin(root) {
+  fillBlankNavs = () => {};
   const state = deriveState(store.events);
   if (!state.settings.startValues) {
     renderSetup(root);
@@ -210,8 +215,8 @@ export function renderCheckin(root) {
   for (const f of DEFAULTS.funds) actualInputs[f.id] = el('input', { type: 'number', min: '0', step: 'any', value: '' });
   // How each fund's current value is entered: units x NAV (default) or typed directly.
   let entry = 'units';
-  const navs = loadNavs();
-  const held = heldUnits(store.events, navs);
+  let navs = loadNavs();
+  let held = heldUnits(store.events, navs);
   const unitForms = {};
   for (const f of DEFAULTS.funds) {
     unitForms[f.id] = {
@@ -271,6 +276,24 @@ export function renderCheckin(root) {
     u.warn.hidden = warns.length === 0;
   }
 
+  fillBlankNavs = () => {
+    if (!out.isConnected) return;
+    navs = loadNavs();
+    held = heldUnits(store.events, navs);
+    for (const f of DEFAULTS.funds) {
+      const u = unitForms[f.id];
+      const n = month.value === currentMonth() ? latestNav(navs, f.id) : null;
+      if (u.counted) u.units.value = String(held[f.id].units);
+      if (n && u.nav.value === '' && document.activeElement !== u.nav) {
+        u.nav.value = String(n.value);
+        u.navDate = n.date;
+      }
+    }
+    const said = savedMsg.textContent; // update() clears it
+    update();
+    savedMsg.textContent = said;
+  };
+
   // Units held now, and the feed's NAV when the current month is open.
   function fillLatest() {
     entry = 'units';
@@ -291,6 +314,7 @@ export function renderCheckin(root) {
       btn.classList.toggle('active', id === entry);
       btn.setAttribute('aria-pressed', String(id === entry));
     }
+    noNavs.hidden = DEFAULTS.funds.some((f) => latestNav(navs, f.id));
     unitsBox.hidden = entry !== 'units';
     valueBox.hidden = entry !== 'value';
     for (const f of DEFAULTS.funds) showUnitForm(f);
@@ -351,7 +375,8 @@ export function renderCheckin(root) {
     entryBtns[id] = b;
     entryBox.append(b);
   }
-  const unitsBox = el('div');
+  const noNavs = el('div', { className: 'note', text: 'เครื่องนี้ยังไม่ได้รับ NAV อัตโนมัติ กด "เชื่อม GitHub" ด้านบนให้ขึ้น "ซิงค์แล้ว" แล้วแอปจะเติมให้ หรือกรอก NAV เองได้' });
+  const unitsBox = el('div', {}, noNavs);
   const valueBox = el('div');
   const useHeld = el('button', { type: 'button', className: 'btn', text: 'ใช้หน่วยล่าสุด (รวมที่ซื้อขายแล้ว)' });
   useHeld.dataset.dirty = '1';
