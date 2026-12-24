@@ -8,7 +8,7 @@ import { renderPlanCheck } from './plancheck.js';
 import { renderSettings } from './settings.js';
 import { onGo } from './nav.js';
 import { createGithubStore } from '../storage/github.js';
-import { getToken, setToken, corruptCopy, clearCorruptCopy } from '../storage/local.js';
+import { getToken, setToken, corruptCopy, clearCorruptCopy, saveNavs } from '../storage/local.js';
 import { mergeEvents, deriveState } from '../core/events.js';
 import { decideRender } from '../core/renderdecision.js';
 import { shouldAutoSync } from '../core/autosync.js';
@@ -109,6 +109,20 @@ let refreshBanner = null;
 // Syncs run one at a time; failures never touch local data.
 let chain = Promise.resolve();
 let lastSyncAt = null;
+// Redraws the open screen; set once the screens are mounted.
+let redraw = () => {};
+let lastNavAt = 0;
+const NAV_EVERY_MS = 10 * 60 * 1000;
+
+// Reads nav.json (written by the job in the data repo). Any failure keeps the NAV already on this device.
+async function refreshNavs(cfg, token) {
+  if (Date.now() - lastNavAt < NAV_EVERY_MS) return;
+  lastNavAt = Date.now();
+  const raw = await createGithubStore({ owner: cfg.owner, repo: cfg.repo, path: 'nav.json', token }).readJson();
+  if (!raw) { lastNavAt = 0; return; }
+  const usesNav = current === 'checkin' || current === 'record';
+  if (saveNavs(raw) && usesNav && !dirty && !focusInside(document.getElementById('app'))) redraw();
+}
 function sync() {
   lastSyncAt = Date.now();
   chain = chain.then(async () => {
@@ -135,6 +149,7 @@ function sync() {
           if (action === 'banner' && refreshBanner) refreshBanner.hidden = false;
         }
         setStatus('synced');
+        await refreshNavs(cfg, token);
       } else setStatus(r.status);
     } catch {
       setStatus('error');
@@ -233,6 +248,7 @@ if (root) {
     }
   }
 
+  redraw = render;
   onGo((id) => { current = id; render('enter'); });
   render('enter');
   store.subscribe(() => { saveError.hidden = true; render(); });

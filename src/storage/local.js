@@ -1,5 +1,6 @@
 // localStorage adapter. The token is kept under its own key and never in events.
 import { isValidISODate } from '../core/prices.js';
+import { cleanNavs } from '../core/units.js';
 
 const EVENTS_KEY = 'va.events';
 const TOKEN_KEY = 'va.token';
@@ -92,4 +93,24 @@ export function savePrices(symbol, rows) {
 export function clearPrices(symbol) {
   if (!PRICE_SYMBOLS.includes(symbol)) return;
   try { localStorage.removeItem(priceKey(symbol)); } catch { /* ignore */ }
+}
+
+// Copy of the synced nav.json, so check-in works offline. Public data; never part of events or export.
+const NAV_KEY = 'va.nav';
+
+export function loadNavs() {
+  try { return cleanNavs(JSON.parse(localStorage.getItem(NAV_KEY))); } catch { return cleanNavs(null); }
+}
+
+// Keeps a newly read feed when it has usable NAV. Returns true when the stored copy changed.
+export function saveNavs(raw) {
+  if (!Object.values(cleanNavs(raw)).some((rows) => rows.length)) return false;
+  try {
+    const text = JSON.stringify(raw);
+    if (localStorage.getItem(NAV_KEY) === text) return false;
+    localStorage.setItem(NAV_KEY, text);
+    return true;
+  } catch {
+    return false;
+  }
 }

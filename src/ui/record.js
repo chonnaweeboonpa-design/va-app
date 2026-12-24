@@ -3,6 +3,8 @@ import { DEFAULTS } from '../core/plan.js';
 import { deriveState, makeEvent } from '../core/events.js';
 import { signedTradeAmount, confirmReady, isBeforeStart } from '../core/portfolio.js';
 import { preStartMessage } from '../core/pricefmt.js';
+import { tradeUnits, navOn } from '../core/units.js';
+import { loadNavs } from '../storage/local.js';
 import { store } from '../store.js';
 import { el, fmt, parseNum, today, field, arrowIcon } from './dom.js';
 import { makeItRain } from './rain.js';
@@ -26,6 +28,18 @@ export function renderRecord(root) {
   const amount = el('input', { type: 'number', min: '0', step: 'any', placeholder: '3700' });
   const nav = el('input', { type: 'number', min: '0', step: 'any' });
   const units = el('input', { type: 'number', min: '0', step: 'any' });
+  // What the app will count as units for this trade, before it is saved.
+  const navs = loadNavs();
+  const unitsNote = el('div', { className: 'note' });
+  const showUnits = () => {
+    const signed = signedTradeAmount(side.value, amount.value);
+    const t = { fund: fund.value, date: date.value, amount: signed.amount, nav: parseNum(nav.value), units: parseNum(units.value) };
+    const u = signed.amount === undefined || t.units !== null ? null : tradeUnits(t, navs);
+    const hit = t.nav === null ? navOn(navs, t.fund, t.date) : null;
+    unitsNote.textContent = u
+      ? `ประมาณ ${Math.abs(u.units)} หน่วย${hit ? ` จาก NAV ${hit.value} ณ ${hit.date}` : ''}`
+      : t.nav === null && t.units === null ? 'เว้นว่างได้ แอปจะคิดหน่วยให้เมื่อมี NAV ของวันที่ซื้อขาย' : '';
+  };
   const err = el('div', { className: 'error' });
   err.hidden = true;
   err.setAttribute('role', 'alert');
@@ -44,7 +58,10 @@ export function renderRecord(root) {
   for (const i of [fund, side, date, amount, nav, units]) {
     i.addEventListener('input', resetConfirm);
     i.addEventListener('change', resetConfirm);
+    i.addEventListener('input', showUnits);
+    i.addEventListener('change', showUnits);
   }
+  showUnits();
   save.addEventListener('click', () => {
     const signed = signedTradeAmount(side.value, amount.value);
     const amt = signed.amount === undefined ? null : signed.amount;
@@ -87,7 +104,8 @@ export function renderRecord(root) {
       field('กองทุน', fund),
       el('div', { className: 'field-pair' }, field('วันที่', date), field('ซื้อ / ขาย', side)),
       field('จำนวนเงิน (บาท) กรอกเป็นเลขบวก', amount),
-      el('div', { className: 'field-pair' }, field('NAV (ไม่บังคับ)', nav), field('จำนวนหน่วย (ไม่บังคับ)', units))),
+      el('div', { className: 'field-pair' }, field('NAV (ไม่บังคับ)', nav), field('จำนวนหน่วย (ไม่บังคับ)', units)),
+      unitsNote),
     saved,
     // Errors and the confirm summary sit with the button so they are never off-screen behind the fixed bar.
     el('div', { className: 'save-bar' }, save, confirmLine, err),

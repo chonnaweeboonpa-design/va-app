@@ -6,14 +6,19 @@ import { stepsFor, startMonthOf, defaultMode } from '../core/steps.js';
 import { checkinEventFor, nextCheckinEventAfter, tradedSince, tradesAfter } from '../core/portfolio.js';
 import { planSettingsFrom } from '../core/settings.js';
 import { deriveMoney, cycleDayOf, cycleLabel, suggestAvailable } from '../core/money.js';
+import { heldUnits, latestNav, unitValue, daysBetween } from '../core/units.js';
+import { loadNavs } from '../storage/local.js';
 import { store } from '../store.js';
-import { field, arrowIcon } from './dom.js';
+import { field, arrowIcon, fmt2 } from './dom.js';
 import { mascot } from './mascot.js';
 
 // Button order; labels come from the shared MODE_LABELS (single source of truth).
 const MODE_ORDER = ['pause', 'minimum', 'build', 'full'];
 const MODES = MODE_ORDER.filter((id) => KNOWN_MODES.includes(id)).map((id) => [id, MODE_LABELS[id]]);
 const RESAVE_NOTE = 'บันทึกเช็กอินใหม่จะถือว่ารายการซื้อขายที่บันทึกไว้แล้วทั้งหมดเกิดก่อนค่านี้ — ถ้าซื้อ/ขายไปแล้ว ให้กรอกมูลค่าหลังทำรายการ';
+const RESAVE_UNITS_NOTE = 'บันทึกเช็กอินใหม่จะถือว่ารายการซื้อขายที่บันทึกไว้แล้วทั้งหมดเกิดก่อนค่านี้ — ถ้าซื้อ/ขายไปแล้ว ให้กรอกจำนวนหน่วยหลังทำรายการ หรือกดปุ่มใช้หน่วยล่าสุด';
+const ENTRY_WAYS = [['units', 'หน่วย × NAV'], ['value', 'กรอกมูลค่าเอง']];
+const OLD_NAV_DAYS = 7;
 const NOTICE = 'เครื่องมือคำนวณตามกฎที่คุณตั้งเอง ไม่ใช่คำแนะนำการลงทุน';
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
 
@@ -203,6 +208,22 @@ export function renderCheckin(root) {
   const available = el('input', { type: 'number', min: '0', max: String(DEFAULTS.maxAvailable), step: 'any', value: String(DEFAULTS.defaultAvailable) });
   const actualInputs = {};
   for (const f of DEFAULTS.funds) actualInputs[f.id] = el('input', { type: 'number', min: '0', step: 'any', value: '' });
+  // How each fund's current value is entered: units x NAV (default) or typed directly.
+  let entry = 'units';
+  const navs = loadNavs();
+  const held = heldUnits(store.events, navs);
+  const unitForms = {};
+  for (const f of DEFAULTS.funds) {
+    unitForms[f.id] = {
+      units: el('input', { type: 'number', min: '0', step: 'any' }),
+      nav: el('input', { type: 'number', min: '0', step: 'any' }),
+      counted: false, // the units shown are the app's own count: not typed, not from a saved check-in
+      navDate: null, // date of a prefilled NAV; null once typed by hand
+      line: el('div', { className: 'note' }),
+      est: el('div', { className: 'note' }),
+      warn: el('div', { className: 'warn' }),
+    };
+  }
   const out = el('div');
   const saveBtn = el('button', { type: 'button', className: 'btn-primary', text: 'บันทึกเช็กอิน' });
   const summary = el('div', { className: 'card summary-card' });
@@ -215,20 +236,64 @@ export function renderCheckin(root) {
 
   function compute() {
     const actual = {};
-    for (const f of DEFAULTS.funds) actual[f.id] = parseNum(actualInputs[f.id].value);
+    const missing = [];
+    for (const f of DEFAULTS.funds) {
+      const u = unitForms[f.id];
+      actual[f.id] = entry === 'units'
+        ? unitValue(parseNum(u.units.value), parseNum(u.nav.value))
+        : parseNum(actualInputs[f.id].value);
+      if (entry === 'units' && actual[f.id] === null) missing.push(`กรุณากรอกจำนวนหน่วยและ NAV ของ ${f.name}`);
+    }
     const input = {
       mode,
       available: parseNum(available.value),
       steps: stepsFor(state.checkins, month.value, mode, startMonthOf(state.settings)),
       actual,
     };
-    const result = month.value
-      ? computeMonth(input, settings)
-      : { errors: ['กรุณาเลือกเดือน'] };
+    let result = { errors: ['กรุณาเลือกเดือน'] };
+    if (month.value) result = missing.length ? { errors: missing } : computeMonth(input, settings);
     return { input, result };
   }
 
+  // Value line and warnings under one fund's units and NAV.
+  function showUnitForm(f) {
+    const u = unitForms[f.id];
+    const h = held[f.id];
+    const value = unitValue(parseNum(u.units.value), parseNum(u.nav.value));
+    const from = u.navDate ? ` · NAV ณ ${u.navDate}` : '';
+    u.line.textContent = value === null ? 'มูลค่า - (จำนวนหน่วยดูได้ในแอป Dime!)' : `มูลค่า ${fmt2(value)} บาท${from}`;
+    const warns = [];
+    if (u.counted && h.missing > 0) warns.push(`มีรายการซื้อขาย ${h.missing} รายการที่ยังไม่รู้จำนวนหน่วย จึงยังไม่รวมในช่องนี้ ตรวจกับ Dime! แล้วแก้ให้ตรง`);
+    u.est.textContent = `รวม ${h.estimated} รายการที่คิดหน่วยจาก NAV ให้ อาจต่างจาก Dime! เล็กน้อย แก้ได้`;
+    u.est.hidden = !(u.counted && h.estimated > 0);
+    if (u.navDate && month.value === currentMonth() && daysBetween(u.navDate, today()) > OLD_NAV_DAYS) warns.push(`NAV นี้เก่ากว่า ${OLD_NAV_DAYS} วัน ตรวจราคาล่าสุดก่อนใช้`);
+    u.warn.textContent = warns.join('\n');
+    u.warn.hidden = warns.length === 0;
+  }
+
+  // Units held now, and the feed's NAV when the current month is open.
+  function fillLatest() {
+    entry = 'units';
+    // The count is today's, so it does not fit a month that has a later check-in.
+    const isLatest = nextCheckinEventAfter(store.events, month.value) === null;
+    for (const f of DEFAULTS.funds) {
+      const u = unitForms[f.id];
+      const n = month.value === currentMonth() ? latestNav(navs, f.id) : null;
+      u.counted = isLatest && held[f.id].units !== null;
+      u.units.value = u.counted ? String(held[f.id].units) : '';
+      u.nav.value = n ? String(n.value) : '';
+      u.navDate = n ? n.date : null;
+    }
+  }
+
   function update() {
+    for (const [id, btn] of Object.entries(entryBtns)) {
+      btn.classList.toggle('active', id === entry);
+      btn.setAttribute('aria-pressed', String(id === entry));
+    }
+    unitsBox.hidden = entry !== 'units';
+    valueBox.hidden = entry !== 'value';
+    for (const f of DEFAULTS.funds) showUnitForm(f);
     for (const [id, btn] of Object.entries(modeBtns)) {
       btn.classList.toggle('active', id === mode);
       btn.setAttribute('aria-pressed', String(id === mode));
@@ -240,13 +305,17 @@ export function renderCheckin(root) {
     const next = ce ? nextCheckinEventAfter(store.events, month.value) : null;
     const until = next ? next.ts : Infinity;
     renderResult(out, result, settings.minOrder, ce ? tradedSince(store.events, ce.ts, until) : null, settings.funds);
-    resaveNote.textContent = RESAVE_NOTE;
-    resaveNote.hidden = !(ce && tradesAfter(store.events, ce.ts, until).length > 0);
+    const traded = !!ce && tradesAfter(store.events, ce.ts, until).length > 0;
+    resaveNote.textContent = entry === 'units' ? RESAVE_UNITS_NOTE : RESAVE_NOTE;
+    resaveNote.hidden = !traded;
+    // Units held now belong to the latest month only.
+    useHeld.hidden = !(traded && !next && DEFAULTS.funds.some((f) => held[f.id].units !== null));
     saveBtn.disabled = result.errors.length > 0;
     savedMsg.textContent = '';
   }
 
   function prefill() {
+    fillLatest();
     const c = state.checkins[month.value];
     if (!c) return;
     if (KNOWN_MODES.includes(c.mode)) mode = c.mode;
@@ -254,6 +323,17 @@ export function renderCheckin(root) {
     const act = c.actual && typeof c.actual === 'object' ? c.actual : {};
     for (const f of DEFAULTS.funds) {
       actualInputs[f.id].value = Number.isFinite(act[f.id]) ? String(act[f.id]) : '';
+    }
+    // A check-in saved with units shows exactly what was saved; one saved as plain values stays that way.
+    const saved = DEFAULTS.funds.every((f) => c.units && Number.isFinite(c.units[f.id]));
+    entry = saved ? 'units' : 'value';
+    if (!saved) return;
+    for (const f of DEFAULTS.funds) {
+      const n = (c.nav && c.nav[f.id]) || {};
+      unitForms[f.id].counted = false;
+      unitForms[f.id].units.value = String(c.units[f.id]);
+      unitForms[f.id].nav.value = Number.isFinite(n.value) ? String(n.value) : '';
+      unitForms[f.id].navDate = typeof n.date === 'string' ? n.date : null;
     }
   }
 
@@ -263,6 +343,30 @@ export function renderCheckin(root) {
     modeBtns[id] = b;
     modeBox.append(b);
   }
+  const entryBtns = {};
+  const entryBox = el('div', { className: 'segmented' });
+  for (const [id, label] of ENTRY_WAYS) {
+    const b = el('button', { type: 'button', text: label });
+    b.addEventListener('click', () => { entry = id; update(); });
+    entryBtns[id] = b;
+    entryBox.append(b);
+  }
+  const unitsBox = el('div');
+  const valueBox = el('div');
+  const useHeld = el('button', { type: 'button', className: 'btn', text: 'ใช้หน่วยล่าสุด (รวมที่ซื้อขายแล้ว)' });
+  useHeld.dataset.dirty = '1';
+  useHeld.addEventListener('click', () => { fillLatest(); update(); });
+  for (const f of DEFAULTS.funds) {
+    const u = unitForms[f.id];
+    u.warn.style.whiteSpace = 'pre-line';
+    u.units.addEventListener('input', () => { u.counted = false; update(); });
+    u.nav.addEventListener('input', () => { u.navDate = null; update(); });
+    unitsBox.append(el('div', { className: 'field unit-fund' },
+      el('strong', { text: f.name }),
+      el('div', { className: 'field-pair' }, field('จำนวนหน่วย', u.units), field('NAV (บาท)', u.nav)),
+      u.line, u.est, u.warn));
+    valueBox.append(field(`มูลค่าปัจจุบัน ${f.name} (บาท)`, actualInputs[f.id]));
+  }
   month.addEventListener('change', () => { prefill(); update(); });
   available.addEventListener('input', update);
   for (const i of Object.values(actualInputs)) i.addEventListener('input', update);
@@ -270,12 +374,18 @@ export function renderCheckin(root) {
   saveBtn.addEventListener('click', () => {
     const { input, result } = compute();
     if (result.errors.length) return;
-    store.add(makeEvent('checkin', {
-      month: month.value,
-      mode: input.mode,
-      available: input.available,
-      actual: input.actual,
-    }));
+    const data = { month: month.value, mode: input.mode, available: input.available, actual: input.actual };
+    if (entry === 'units') {
+      data.units = {};
+      data.nav = {};
+      for (const f of DEFAULTS.funds) {
+        const u = unitForms[f.id];
+        const nav = parseNum(u.nav.value);
+        data.units[f.id] = parseNum(u.units.value);
+        if (nav !== null) data.nav[f.id] = u.navDate ? { value: nav, date: u.navDate } : { value: nav };
+      }
+    }
+    store.add(makeEvent('checkin', data));
   });
 
   const modeLabel = el('span', { className: 'field-label', text: 'โหมด' });
@@ -296,13 +406,18 @@ export function renderCheckin(root) {
     modeGroup,
     field(`เงินที่ใช้ได้เดือนนี้ (สูงสุด ${fmt(DEFAULTS.maxAvailable)} บาท)`, available, useLeft),
   );
-  for (const f of DEFAULTS.funds) form.append(field(`มูลค่าปัจจุบัน ${f.name} (บาท)`, actualInputs[f.id]));
+  const entryLabel = el('span', { className: 'field-label', text: 'มูลค่าปัจจุบันของกองทุน' });
+  entryLabel.id = 'entry-label';
+  const entryGroup = el('div', { className: 'field' }, entryLabel, entryBox);
+  entryGroup.setAttribute('role', 'group');
+  entryGroup.setAttribute('aria-labelledby', 'entry-label');
+  form.append(entryGroup, unitsBox, valueBox);
   root.append(
     el('h1', { text: 'เช็กอินประจำเดือน' }),
     mascot(),
     summary,
     form,
-    el('h2', { text: 'ผลคำนวณ' }), out, resaveNote, savedMsg,
+    el('h2', { text: 'ผลคำนวณ' }), out, resaveNote, useHeld, savedMsg,
     el('p', { className: 'notice', text: NOTICE }),
     el('div', { className: 'save-bar' }, saveBtn),
   );

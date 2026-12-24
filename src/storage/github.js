@@ -94,5 +94,16 @@ export function createGithubStore({ owner, repo, path = 'data.json', token, fetc
     return fail('error');
   }
 
-  return { pull, push };
+  // The parsed file, or null when it is missing or cannot be read. For files the app only reads.
+  async function readJson() {
+    const res = valid ? await call('GET') : null;
+    if (!res || !res.ok) return null;
+    try {
+      return JSON.parse(fromBase64((await res.json()).content));
+    } catch {
+      return null;
+    }
+  }
+
+  return { pull, push, readJson };
 }
