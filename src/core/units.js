@@ -49,30 +49,54 @@ export function tradeUnits(t, navs) {
 
 const after = (a, b) => (a.ts !== b.ts ? a.ts > b.ts : a.id > b.id);
 
+// Units of a trade so recent that its own NAV is not out yet, estimated with the last NAV; null otherwise.
+function pendingUnits(t, navs) {
+  const last = latestNav(navs, t.fund);
+  if (!last || !isValidISODate(t.date) || t.date <= last.date || daysBetween(last.date, t.date) > NAV_WAIT_DAYS) return null;
+  return { units: round(t.amount / last.value, 4) };
+}
+
+// Units bought by the plan's start value, or null when it is not set or has no NAV to divide by.
+function startUnits(settings, fundId, navs) {
+  const value = settings.startValues && settings.startValues[fundId];
+  if (!num(value) || value < 0) return null;
+  if (value === 0) return 0;
+  const hit = navOn(navs, fundId, settings.startDate);
+  return hit ? round(value / hit.value, 4) : null;
+}
+
 // Units held per fund: the latest month's check-in that recorded units, plus trades recorded after it.
-// units is null until a check-in has recorded them. `missing` counts trades whose units are unknown.
+// Before any such check-in: the plan's start value turned into units, plus every recorded trade.
+// units is null when neither is known, or when a count from the start lacks the units of some trade.
+// `missing` counts trades whose units are unknown, `pending` those estimated with the last NAV.
+// A check-in marked `pending` for a fund had such trades, so it is no base: they are worked out again
+// once their real NAV is known.
 export function heldUnits(events, navs) {
   const valid = (events || []).filter((e) => e && typeof e === 'object' && num(e.ts) && e.data && typeof e.data === 'object');
   const winners = {};
   for (const e of valid) {
     if (e.type === 'checkin' && typeof e.data.month === 'string' && (!winners[e.data.month] || after(e, winners[e.data.month]))) winners[e.data.month] = e;
   }
+  const settings = Object.assign({}, ...valid.filter((e) => e.type === 'settings').sort((a, b) => (after(a, b) ? 1 : -1)).map((e) => e.data));
   const out = {};
   for (const f of DEFAULTS.funds) {
-    const has = (e) => e.data.units && num(e.data.units[f.id]) && e.data.units[f.id] >= 0;
+    const has = (e) => e.data.units && num(e.data.units[f.id]) && e.data.units[f.id] >= 0
+      && !(Array.isArray(e.data.pending) && e.data.pending.includes(f.id));
     const base = Object.values(winners).filter(has).reduce((b, e) => (!b || e.data.month > b.data.month ? e : b), null);
-    const r = { units: null, trades: 0, estimated: 0, missing: 0 };
-    if (base) {
-      r.units = base.data.units[f.id];
+    const r = { units: base ? base.data.units[f.id] : startUnits(settings, f.id, navs), trades: 0, estimated: 0, pending: 0, missing: 0, from: base ? 'checkin' : 'start' };
+    r.startEstimated = !base && r.units > 0;
+    if (r.units !== null) {
       for (const e of valid) {
-        if (e.type !== 'trade' || e.ts <= base.ts || e.data.fund !== f.id || !num(e.data.amount)) continue;
+        if (e.type !== 'trade' || (base && e.ts <= base.ts) || e.data.fund !== f.id || !num(e.data.amount)) continue;
         r.trades += 1;
-        const u = tradeUnits(e.data, navs);
+        const own = tradeUnits(e.data, navs);
+        const u = own || pendingUnits(e.data, navs);
         if (!u) { r.missing += 1; continue; }
-        if (u.estimated) r.estimated += 1;
+        if (!own) r.pending += 1;
+        else if (u.estimated) r.estimated += 1;
         r.units += u.units;
       }
-      r.units = Math.max(0, round(r.units, 4));
+      r.units = !base && r.missing > 0 ? null : Math.max(0, round(r.units, 4));
     }
     out[f.id] = r;
   }

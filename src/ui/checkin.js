@@ -17,7 +17,7 @@ const MODE_ORDER = ['pause', 'minimum', 'build', 'full'];
 const MODES = MODE_ORDER.filter((id) => KNOWN_MODES.includes(id)).map((id) => [id, MODE_LABELS[id]]);
 const RESAVE_NOTE = 'บันทึกเช็กอินใหม่จะถือว่ารายการซื้อขายที่บันทึกไว้แล้วทั้งหมดเกิดก่อนค่านี้ — ถ้าซื้อ/ขายไปแล้ว ให้กรอกมูลค่าหลังทำรายการ';
 const RESAVE_UNITS_NOTE = 'บันทึกเช็กอินใหม่จะถือว่ารายการซื้อขายที่บันทึกไว้แล้วทั้งหมดเกิดก่อนค่านี้ — ถ้าซื้อ/ขายไปแล้ว ให้กรอกจำนวนหน่วยหลังทำรายการ หรือกดปุ่มใช้หน่วยล่าสุด';
-const ENTRY_WAYS = [['units', 'หน่วย × NAV'], ['value', 'กรอกมูลค่าเอง']];
+const ENTRY_WAYS = [['units', 'คิดให้อัตโนมัติ'], ['value', 'กรอกมูลค่าเอง']];
 const OLD_NAV_DAYS = 7;
 const NOTICE = 'เครื่องมือคำนวณตามกฎที่คุณตั้งเอง ไม่ใช่คำแนะนำการลงทุน';
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
@@ -224,7 +224,9 @@ export function renderCheckin(root) {
       nav: el('input', { type: 'number', min: '0', step: 'any' }),
       counted: false, // the units shown are the app's own count: not typed, not from a saved check-in
       navDate: null, // date of a prefilled NAV; null once typed by hand
+      total: el('strong'),
       line: el('div', { className: 'note' }),
+      byHand: el('details', { className: 'by-hand' }),
       est: el('div', { className: 'note' }),
       warn: el('div', { className: 'warn' }),
     };
@@ -265,12 +267,25 @@ export function renderCheckin(root) {
     const u = unitForms[f.id];
     const h = held[f.id];
     const value = unitValue(parseNum(u.units.value), parseNum(u.nav.value));
-    const from = u.navDate ? ` · NAV ณ ${u.navDate}` : '';
-    u.line.textContent = value === null ? 'มูลค่า - (จำนวนหน่วยดูได้ในแอป Dime!)' : `มูลค่า ${fmt2(value)} บาท${from}`;
+    u.total.textContent = value === null ? '-' : `${fmt2(value)} บาท`;
+    u.line.textContent = value === null
+      ? 'ยังคิดมูลค่าให้ไม่ได้ กรอกช่องที่ว่างด้านล่าง (จำนวนหน่วยดูได้ในแอป Dime!)'
+      : `${parseNum(u.units.value)} หน่วย${u.nav.value.trim() ? ` × NAV ${u.nav.value.trim()}` : ''}${u.navDate ? ` ณ ${u.navDate}` : ''}`;
+    if (value === null || (u.counted && h.missing > 0)) u.byHand.open = true; // never leave a needed field hidden
     const warns = [];
     if (u.counted && h.missing > 0) warns.push(`มีรายการซื้อขาย ${h.missing} รายการที่ยังไม่รู้จำนวนหน่วย จึงยังไม่รวมในช่องนี้ ตรวจกับ Dime! แล้วแก้ให้ตรง`);
-    u.est.textContent = `รวม ${h.estimated} รายการที่คิดหน่วยจาก NAV ให้ อาจต่างจาก Dime! เล็กน้อย แก้ได้`;
-    u.est.hidden = !(u.counted && h.estimated > 0);
+    const est = [];
+    if (u.counted) {
+      const parts = [];
+      if (h.from === 'checkin') parts.push('เช็กอินครั้งก่อน');
+      else if (h.startEstimated) parts.push('มูลค่าเริ่มต้น');
+      if (h.trades) parts.push(`รายการซื้อขาย ${h.trades} รายการ`);
+      const check = h.from === 'start' ? ' ครั้งแรกให้เทียบจำนวนหน่วยกับ Dime!' : h.estimated > 0 ? ' อาจต่างจาก Dime! เล็กน้อย' : '';
+      est.push(`${parts.length ? `คิดจาก${parts.join(' และ')}` : 'ยังไม่มีรายการซื้อขายที่บันทึกไว้'}${check}`);
+      if (h.pending > 0) est.push(`${h.pending} รายการยังไม่มี NAV ของวันนั้น จึงใช้ NAV ล่าสุดไปก่อน แล้วแอปจะคิดใหม่ให้เอง`);
+    }
+    u.est.textContent = est.join('\n');
+    u.est.hidden = est.length === 0;
     if (u.navDate && month.value === currentMonth() && daysBetween(u.navDate, today()) > OLD_NAV_DAYS) warns.push(`NAV นี้เก่ากว่า ${OLD_NAV_DAYS} วัน ตรวจราคาล่าสุดก่อนใช้`);
     u.warn.textContent = warns.join('\n');
     u.warn.hidden = warns.length === 0;
@@ -280,14 +295,17 @@ export function renderCheckin(root) {
     if (!out.isConnected) return;
     navs = loadNavs();
     held = heldUnits(store.events, navs);
+    const isLatest = nextCheckinEventAfter(store.events, month.value) === null;
     for (const f of DEFAULTS.funds) {
       const u = unitForms[f.id];
       const n = month.value === currentMonth() ? latestNav(navs, f.id) : null;
+      if (u.units.value === '' && document.activeElement !== u.units) u.counted = isLatest && held[f.id].units !== null;
       if (u.counted) u.units.value = String(held[f.id].units);
       if (n && u.nav.value === '' && document.activeElement !== u.nav) {
         u.nav.value = String(n.value);
         u.navDate = n.date;
       }
+      if (u.counted && !u.byHand.contains(document.activeElement)) u.byHand.open = false;
     }
     const said = savedMsg.textContent; // update() clears it
     update();
@@ -306,6 +324,7 @@ export function renderCheckin(root) {
       u.units.value = u.counted ? String(held[f.id].units) : '';
       u.nav.value = n ? String(n.value) : '';
       u.navDate = n ? n.date : null;
+      u.byHand.open = false;
     }
   }
 
@@ -384,12 +403,14 @@ export function renderCheckin(root) {
   for (const f of DEFAULTS.funds) {
     const u = unitForms[f.id];
     u.warn.style.whiteSpace = 'pre-line';
+    u.est.style.whiteSpace = 'pre-line';
+    u.byHand.append(el('summary', { text: 'แก้หน่วย/NAV' }),
+      el('div', { className: 'field-pair' }, field('จำนวนหน่วย', u.units), field('NAV (บาท)', u.nav)));
     u.units.addEventListener('input', () => { u.counted = false; update(); });
     u.nav.addEventListener('input', () => { u.navDate = null; update(); });
     unitsBox.append(el('div', { className: 'field unit-fund' },
-      el('strong', { text: f.name }),
-      el('div', { className: 'field-pair' }, field('จำนวนหน่วย', u.units), field('NAV (บาท)', u.nav)),
-      u.line, u.est, u.warn));
+      el('div', { className: 'row' }, el('strong', { text: f.name }), u.total),
+      u.line, u.est, u.warn, u.byHand));
     valueBox.append(field(`มูลค่าปัจจุบัน ${f.name} (บาท)`, actualInputs[f.id]));
   }
   month.addEventListener('change', () => { prefill(); update(); });
@@ -403,6 +424,8 @@ export function renderCheckin(root) {
     if (entry === 'units') {
       data.units = {};
       data.nav = {};
+      const pending = DEFAULTS.funds.filter((f) => unitForms[f.id].counted && held[f.id].pending + held[f.id].missing > 0).map((f) => f.id);
+      if (pending.length) data.pending = pending;
       for (const f of DEFAULTS.funds) {
         const u = unitForms[f.id];
         const nav = parseNum(u.nav.value);
