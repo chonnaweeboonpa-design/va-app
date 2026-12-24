@@ -133,6 +133,7 @@ export function shiftCycle(cycle, n, day) {
 const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const dayMonth = (iso) => `${Number(iso.slice(8))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`;
 export const dateLabel = (iso) => `${dayMonth(iso)} ${iso.slice(0, 4)}`;
+export const monthLabel = (month) => `${MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 
 export function cycleLabel({ from, to }) {
   return `${from.slice(0, 4) === to.slice(0, 4) ? dayMonth(from) : dateLabel(from)} – ${dateLabel(to)}`;

@@ -11,6 +11,7 @@ import { loadNavs } from '../storage/local.js';
 import { store } from '../store.js';
 import { field, arrowIcon, fmt2 } from './dom.js';
 import { mascot } from './mascot.js';
+import { investTabs } from './nav.js';
 
 // Button order; labels come from the shared MODE_LABELS (single source of truth).
 const MODE_ORDER = ['pause', 'minimum', 'build', 'full'];
@@ -57,7 +58,7 @@ function renderSetup(root) {
   err.hidden = true;
   const date = el('input', { type: 'date', value: today() });
   const form = el('div', { className: 'card form-card' }, field('วันที่เริ่มแผน', date));
-  root.append(el('h1', { text: 'ตั้งค่าครั้งแรก' }), form);
+  root.append(el('h1', { text: 'ตั้งค่าครั้งแรก' }), investTabs('checkin'), form);
   for (const f of DEFAULTS.funds) {
     inputs[f.id] = el('input', { type: 'number', min: '0', step: 'any', value: String(f.start) });
     form.append(field(`มูลค่าเริ่มต้น ${f.name} (บาท)`, inputs[f.id]));
@@ -461,7 +462,7 @@ export function renderCheckin(root) {
   entryGroup.setAttribute('aria-labelledby', 'entry-label');
   form.append(entryGroup, unitsBox, valueBox);
   root.append(
-    el('h1', { text: 'เช็กอินประจำเดือน' }),
+    el('h1', { text: 'เช็กอินประจำเดือน' }), investTabs('checkin'),
     mascot(),
     summary,
     form,

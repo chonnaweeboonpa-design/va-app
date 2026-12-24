@@ -59,6 +59,17 @@ export function setToken(t) {
   localStorage.setItem(TOKEN_KEY, t);
 }
 
+// Whether this device shows the home screen's amounts as dots. Never synced.
+const HIDE_KEY = 'va.hide';
+
+export function amountsHidden() {
+  try { return localStorage.getItem(HIDE_KEY) === '1'; } catch { return false; }
+}
+
+export function setAmountsHidden(on) {
+  try { localStorage.setItem(HIDE_KEY, on ? '1' : '0'); } catch { /* storage full or blocked: stays as it was */ }
+}
+
 // Copy of the synced nav.json, so check-in works offline. Public data; never part of events or export.
 const NAV_KEY = 'va.nav';
 

@@ -7,6 +7,7 @@ import { loadNavs } from '../storage/local.js';
 import { store } from '../store.js';
 import { el, fmt, parseNum, today, field, arrowIcon } from './dom.js';
 import { makeItRain } from './rain.js';
+import { investTabs } from './nav.js';
 
 let flash = '';
 const SHOWN = 20; // newest trades listed at first; the rest are one tap away
@@ -105,7 +106,7 @@ export function renderRecord(root) {
   });
 
   root.append(
-    el('h1', { text: 'บันทึกการซื้อ/ขาย' }),
+    el('h1', { text: 'บันทึกการซื้อ/ขาย' }), investTabs('record'),
     el('div', { className: 'card form-card' },
       field('กองทุน', fund),
       el('div', { className: 'field-pair' }, field('วันที่', date), field('ซื้อ / ขาย', side)),

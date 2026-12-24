@@ -1,4 +1,4 @@
-import { DEFAULTS, MODES } from './plan.js';
+import { MODES } from './plan.js';
 
 // 'YYYY-MM' of the plan's start date, or undefined when there are no usable settings.
 export function startMonthOf(settings) {
@@ -28,22 +28,4 @@ export function defaultMode(checkins) {
     if (c && typeof c.month === 'string' && (!latest || c.month > latest.month)) latest = c;
   }
   return latest && MODES.includes(latest.mode) ? latest.mode : 'full';
-}
-
-// Where the plan-check simulation starts: the latest check-in on or after the start month with
-// usable values for both funds, and the number of full months strictly before it (same rule as
-// stepsFor; the latest month itself is simulated month 1). Falls back to the plan start (0 steps, no current values) without such a check-in.
-export function simulationStart(settings, checkins) {
-  const startMonth = startMonthOf(settings);
-  let latest = null;
-  for (const c of Object.values(checkins || {})) {
-    if (!c || typeof c.month !== 'string' || (startMonth && c.month < startMonth)) continue;
-    const a = c.actual;
-    const ok = a && typeof a === 'object' && DEFAULTS.funds.every((f) => Number.isFinite(a[f.id]) && a[f.id] >= 0);
-    if (ok && (!latest || c.month > latest.month)) latest = c;
-  }
-  if (!latest) return { startSteps: 0, currentValues: null, asOfMonth: null };
-  const startSteps = Object.values(checkins).filter((c) => c && typeof c.month === 'string'
-    && c.month < latest.month && (!startMonth || c.month >= startMonth) && c.mode === 'full').length;
-  return { startSteps, currentValues: { ...latest.actual }, asOfMonth: latest.month };
 }

@@ -5,13 +5,13 @@ let handler = () => {};
 export function onGo(fn) { handler = fn; }
 export function go(screenId) { handler(screenId); }
 
-const TABS = [['dashboard', 'ภาพรวม'], ['plancheck', 'ตรวจแผน']];
+const TABS = [['checkin', 'เช็กอิน'], ['record', 'บันทึก'], ['dashboard', 'ภาพรวม']];
 
-// The two halves of the overview: the dashboard and the plan check.
-export function overviewTabs(active) {
-  const box = el('div', { className: 'segmented overview-tabs' });
+// The screens of the investing section.
+export function investTabs(active) {
+  const box = el('div', { className: 'money-tabs invest-tabs' });
   box.setAttribute('role', 'group');
-  box.setAttribute('aria-label', 'มุมมองภาพรวม');
+  box.setAttribute('aria-label', 'หน้าในหมวดลงทุน');
   for (const [id, text] of TABS) {
     const b = el('button', { type: 'button', text });
     b.setAttribute('aria-pressed', String(id === active));

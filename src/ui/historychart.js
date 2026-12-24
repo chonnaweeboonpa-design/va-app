@@ -51,7 +51,7 @@ export function thinLabels(count, maxLabels) {
   return Array.from({ length: max }, (_, i) => Math.round((i * (count - 1)) / (max - 1)));
 }
 
-function svg(tag, attrs = {}, text) {
+export function svg(tag, attrs = {}, text) {
   const n = document.createElementNS(NS, tag);
   for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
   if (text !== undefined) n.textContent = text;
@@ -62,7 +62,7 @@ const r1 = (v) => Math.round(v * 10) / 10;
 const shortMonth = (m) => `${m.slice(2, 4)}-${m.slice(5)}`;
 
 // Shared geometry: left margin fits the widest y label; bars centred in equal month slots.
-function frame(months, scale, H, T, B) {
+export function frame(months, scale, H, T, B) {
   const labels = scale.ticks.map(fmtBaht);
   const L = Math.max(34, Math.ceil(Math.max(...labels.map((s) => s.length)) * 5.6) + 8);
   const slot = (W - L - R) / months.length;
@@ -72,7 +72,7 @@ function frame(months, scale, H, T, B) {
   return { L, slot, barW, cx, y, labels };
 }
 
-function drawAxes(root, f, scale, months, H, T, B) {
+export function drawAxes(root, f, scale, months, H, T, B) {
   scale.ticks.forEach((t, i) => {
     const yy = r1(f.y(t));
     root.append(svg('line', { x1: f.L, y1: yy, x2: W - R, y2: yy, class: t === 0 ? 'ch-axis' : 'ch-grid', 'stroke-width': t === 0 ? 1.2 : 1 }));
@@ -88,7 +88,7 @@ function drawAxes(root, f, scale, months, H, T, B) {
   }
 }
 
-function bar(root, x, w, y0, y1, fill) {
+export function bar(root, x, w, y0, y1, fill) {
   const top = Math.min(y0, y1);
   const h = Math.max(Math.abs(y1 - y0), 0.5);
   root.append(svg('rect', { x: r1(x), y: r1(top), width: r1(w), height: r1(h), class: fill }));

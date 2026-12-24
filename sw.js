@@ -2,7 +2,7 @@
 // Only same-origin requests are handled; api.github.com and every other origin pass through untouched.
 // All URLs are relative so the app works under a GitHub Pages sub-path (/<repo>/).
 const CACHE_PREFIX = 'va-app-';
-const CACHE_NAME = 'va-app-v35';
+const CACHE_NAME = 'va-app-v36';
 
 const PRECACHE = [
   './',
@@ -20,32 +20,41 @@ const PRECACHE = [
   './src/core/export.js',
   './src/core/history.js',
   './src/core/import.js',
+  './src/core/mascotmood.js',
   './src/core/meowjot.js',
   './src/core/money.js',
+  './src/core/monthtasks.js',
   './src/core/navseries.js',
+  './src/core/networth.js',
   './src/core/plan.js',
   './src/core/portfolio.js',
   './src/core/renderdecision.js',
-  './src/core/scenarios.js',
+  './src/core/rewards.js',
   './src/core/settings.js',
   './src/core/steps.js',
   './src/core/units.js',
   './src/storage/github.js',
   './src/storage/local.js',
   './src/ui/app.js',
+  './src/ui/balances.js',
   './src/ui/checkin.js',
+  './src/ui/coinrow.js',
   './src/ui/dashboard.js',
+  './src/ui/debt.js',
   './src/ui/dom.js',
   './src/ui/donut.js',
   './src/ui/historychart.js',
+  './src/ui/home.js',
   './src/ui/money.js',
   './src/ui/moneyicons.js',
   './src/ui/nav.js',
   './src/ui/navchart.js',
-  './src/ui/plancheck.js',
+  './src/ui/networthchart.js',
   './src/ui/mascot.js',
   './src/ui/rain.js',
   './src/ui/record.js',
+  './src/ui/rewardcard.js',
+  './src/ui/rewardmap.js',
   './src/ui/settings.js',
 ];
 

@@ -8,7 +8,7 @@ import { renderHistoryCard } from './historychart.js';
 import { el, fmt, fmtSigned, countText } from './dom.js';
 import { renderNavSection } from './navchart.js';
 import { mascot } from './mascot.js';
-import { overviewTabs } from './nav.js';
+import { investTabs } from './nav.js';
 
 // A "N บาท" span whose number counts up to the new value.
 const baht = (value, key) => {
@@ -107,7 +107,7 @@ function gapBar(pl) {
 export function renderDashboard(root) {
   const state = deriveState(store.events);
   root.replaceChildren();
-  root.append(el('h1', { text: 'ภาพรวม' }), overviewTabs('dashboard'), mascot());
+  root.append(el('h1', { text: 'ภาพรวม' }), investTabs('dashboard'), mascot());
   const inv = investedByFund(state.trades);
   const pl = profitLossFromEvents(store.events);
   const asOf = pl.asOfMonth ? ` (ณ เช็กอินเดือน ${pl.asOfMonth})` : '';
