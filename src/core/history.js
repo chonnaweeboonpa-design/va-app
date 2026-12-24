@@ -2,7 +2,7 @@
 // recorded check-ins and trades (derived state). No DOM, no simulation.
 import { DEFAULTS } from './plan.js';
 import { monthRange, targetSeries, isBeforeStart } from './portfolio.js';
-import { isValidISODate } from './prices.js';
+import { isValidISODate } from './dates.js';
 
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 const isMonth = (m) => typeof m === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(m);

@@ -123,6 +123,7 @@ async function refreshNavs(cfg, token) {
   if (!saveNavs(raw)) return;
   // A form being filled in is never redrawn; check-in only gets its blank NAV fields filled.
   if (current === 'checkin') navsArrived();
+  else if (current === 'dashboard') redraw();
   else if (current === 'record' && !dirty && !focusInside(document.getElementById('app'))) redraw();
 }
 function sync() {

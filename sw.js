@@ -2,7 +2,7 @@
 // Only same-origin requests are handled; api.github.com and every other origin pass through untouched.
 // All URLs are relative so the app works under a GitHub Pages sub-path (/<repo>/).
 const CACHE_PREFIX = 'va-app-';
-const CACHE_NAME = 'va-app-v32';
+const CACHE_NAME = 'va-app-v33';
 
 const PRECACHE = [
   './',
@@ -14,6 +14,7 @@ const PRECACHE = [
   './src/store.js',
   './src/core/autosync.js',
   './src/core/buildview.js',
+  './src/core/dates.js',
   './src/core/debt.js',
   './src/core/events.js',
   './src/core/export.js',
@@ -21,10 +22,9 @@ const PRECACHE = [
   './src/core/import.js',
   './src/core/meowjot.js',
   './src/core/money.js',
+  './src/core/navseries.js',
   './src/core/plan.js',
   './src/core/portfolio.js',
-  './src/core/pricefmt.js',
-  './src/core/prices.js',
   './src/core/renderdecision.js',
   './src/core/scenarios.js',
   './src/core/settings.js',
@@ -41,8 +41,8 @@ const PRECACHE = [
   './src/ui/money.js',
   './src/ui/moneyicons.js',
   './src/ui/nav.js',
+  './src/ui/navchart.js',
   './src/ui/plancheck.js',
-  './src/ui/pricechart.js',
   './src/ui/mascot.js',
   './src/ui/rain.js',
   './src/ui/record.js',

@@ -6,7 +6,7 @@ import { buildHistory } from '../core/history.js';
 import { store } from '../store.js';
 import { renderHistoryCard } from './historychart.js';
 import { el, fmt, fmtSigned, countText } from './dom.js';
-import { renderPriceSection } from './pricechart.js';
+import { renderNavSection } from './navchart.js';
 import { mascot } from './mascot.js';
 import { overviewTabs } from './nav.js';
 
@@ -122,5 +122,5 @@ export function renderDashboard(root) {
     el('div', { className: 'note', text: 'กำไร/ขาดทุน = มูลค่าจากเช็กอินล่าสุด − (มูลค่าเริ่มต้น + ยอดซื้อ − ยอดขาย) นับเฉพาะรายการที่บันทึกก่อนหรือพร้อมเช็กอินนั้น รายการที่บันทึกหลังเช็กอินจะยังไม่นับจนกว่าจะเช็กอินครั้งถัดไป' }),
   ));
   root.append(gapBar(pl));
-  root.append(renderPriceSection());
+  root.append(renderNavSection());
 }

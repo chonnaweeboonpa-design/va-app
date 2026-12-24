@@ -1,6 +1,6 @@
 // Money totals from Meowjot imports. Each import is one compact `money` event of daily sums per
 // kind + category + tag; for every day only the latest import covering it counts, so nothing doubles.
-import { isValidISODate } from './prices.js';
+import { isValidISODate } from './dates.js';
 
 const DAY_MS = 864e5;
 const MAX_DAYS = 3700; // a longer range is treated as damaged data, so it can never hang the page

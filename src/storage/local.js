@@ -1,5 +1,4 @@
 // localStorage adapter. The token is kept under its own key and never in events.
-import { isValidISODate } from '../core/prices.js';
 import { cleanNavs } from '../core/units.js';
 
 const EVENTS_KEY = 'va.events';
@@ -58,41 +57,6 @@ export function getToken() {
 
 export function setToken(t) {
   localStorage.setItem(TOKEN_KEY, t);
-}
-
-const PRICE_SYMBOLS = ['QQQM', 'SOXX'];
-const priceKey = (s) => `va.prices.${s}`;
-
-// Reference prices are device-local only; never part of events, export or sync.
-export function loadPrices(symbol) {
-  if (!PRICE_SYMBOLS.includes(symbol)) return [];
-  try {
-    const raw = localStorage.getItem(priceKey(symbol));
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    const byDate = parsed.filter((r) => r !== null && typeof r === 'object' && isValidISODate(r.date)
-      && typeof r.close === 'number' && Number.isFinite(r.close) && r.close > 0)
-      .reduce((m, r) => m.set(r.date, r.close), new Map());
-    return [...byDate].map(([date, close]) => ({ date, close })).sort((a, b) => (a.date < b.date ? -1 : 1));
-  } catch {
-    return [];
-  }
-}
-
-export function savePrices(symbol, rows) {
-  if (!PRICE_SYMBOLS.includes(symbol)) return false;
-  try {
-    localStorage.setItem(priceKey(symbol), JSON.stringify(rows));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export function clearPrices(symbol) {
-  if (!PRICE_SYMBOLS.includes(symbol)) return;
-  try { localStorage.removeItem(priceKey(symbol)); } catch { /* ignore */ }
 }
 
 // Copy of the synced nav.json, so check-in works offline. Public data; never part of events or export.

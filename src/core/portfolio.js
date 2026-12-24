@@ -1,6 +1,6 @@
 // Pure portfolio calculations: invested totals, target-vs-actual series, profit/loss.
 import { DEFAULTS, monthlyRate, targetAt } from './plan.js';
-import { isValidISODate } from './prices.js';
+import { isValidISODate } from './dates.js';
 
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -145,6 +145,10 @@ export function nextCheckinEventAfter(events, month) {
   }
   const next = [...months].sort()[0];
   return next ? checkinEventFor(events, next) : null;
+}
+
+export function preStartMessage(startDate) {
+  return `รายการนี้เกิดก่อนวันเริ่มแผน (${startDate}) การบันทึกอาจทำให้กำไร/ขาดทุนเพี้ยน กดยืนยันอีกครั้งถ้าต้องการบันทึก`;
 }
 
 // True when a trade date falls before the plan start date. ISO strings compare lexically; no start date -> false.

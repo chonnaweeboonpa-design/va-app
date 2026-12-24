@@ -257,7 +257,7 @@ button:disabled, button:disabled:active,
 .sync-status.bad { color: var(--error-text); }
 .sync-status.bad::before { background: var(--error-text); border-radius: 2px; transform: rotate(45deg); }
 .github-panel { margin-top: var(--space-1); }
-.github-panel summary { cursor: pointer; display: flex; align-items: center; min-height: var(--tap); font-size: .9375rem; color: var(--primary); font-weight: 600; }
+.github-panel summary, .by-hand summary { cursor: pointer; display: flex; align-items: center; min-height: var(--tap); font-size: .9375rem; color: var(--primary); font-weight: 600; }
 .github-panel[open] { padding-bottom: var(--space-2); }
 
 /* Bottom tab bar */
@@ -313,13 +313,10 @@ button:disabled, button:disabled:active,
 .save-bar > * { max-width: 528px; margin: 0 auto; display: block; }
 .save-bar button { margin-top: 0; }
 
-/* Ranges, price section */
+/* Chart ranges */
 .ranges { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-2) 0; }
 .ranges button { flex: 1 1 auto; width: auto; margin: 0; padding: 8px var(--space-3); color: var(--text); background: var(--surface); border: 1px solid var(--border); }
 .ranges button[aria-pressed="true"] { color: var(--on-primary); background: var(--primary); border-color: var(--primary); }
-.price-actions { display: flex; gap: var(--space-2); }
-.price-actions button { margin-top: 10px; padding: 8px var(--space-1); }
-.price-preview .note, .price-preview .warn, .price-preview .error, .price-card .note[role="status"] { white-space: pre-line; }
 
 /* Chart legends and SVG classes (colours come from tokens so charts follow the theme) */
 .legend { display: flex; flex-wrap: wrap; gap: var(--space-3); }
@@ -345,11 +342,16 @@ button:disabled, button:disabled:active,
 .ch-s-dactual { stroke: var(--chart-green); }
 .ch-f-dactual { fill: var(--chart-green); }
 .hc-sub { font-size: .875rem; font-weight: 600; margin: 10px 0 2px; }
-.history-charts svg, .price-chart svg { display: block; max-width: 100%; height: auto; }
+.history-charts svg, .nav-svg { display: block; max-width: 100%; height: auto; }
+/* pan-y: a sideways drag reads the chart, an up/down drag still scrolls the page */
+.nav-svg { touch-action: pan-y; cursor: crosshair; }
+.nav-read { font-variant-numeric: tabular-nums; }
+.nav-dot { stroke: var(--surface); stroke-width: 2; }
 .ch-t { fill: var(--chart-text); }
 .ch-axis { stroke: var(--chart-axis); }
 .ch-grid { stroke: var(--chart-grid); }
 .ch-s-value { stroke: var(--chart-value); }
+.ch-s-cash { stroke: var(--chart-cash); }
 .ch-s-actual { stroke: var(--chart-value); }
 .ch-s-target { stroke: var(--chart-target); }
 .ch-f-value { fill: var(--chart-value); }
@@ -372,6 +374,7 @@ button:disabled, button:disabled:active,
 .field-label { display: block; font-weight: 600; }
 .field-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-3); margin-top: var(--space-3); align-items: end; }
 .field-pair > .field { margin-top: 0; }
+.by-hand .field-pair { margin-top: 0; }
 .unit-fund + .unit-fund { border-top: 1px solid var(--border); padding-top: var(--space-3); }
 .unit-fund .field-pair { margin-top: var(--space-2); }
 .form-card { padding: var(--space-4); }
@@ -397,8 +400,6 @@ main:has(.save-bar .warn:not([hidden])), main:has(.save-bar .error:not([hidden])
 .plan-table td:first-child, .plan-table th:first-child { white-space: nowrap; }
 .save-bar > :not(:last-child) { margin-bottom: var(--space-2); }
 .save-bar .warn, .save-bar .error { margin-top: 0; }
-.price-actions { flex-wrap: wrap; }
-.price-actions button { flex: 1 1 96px; }
 
 .overview-tabs { margin-bottom: var(--space-3); }
 

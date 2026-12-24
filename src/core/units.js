@@ -1,6 +1,6 @@
 // Pure helpers: fund NAV feed, units held, and value = units x NAV.
 import { DEFAULTS } from './plan.js';
-import { isValidISODate } from './prices.js';
+import { isValidISODate } from './dates.js';
 
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 const round = (x, dp) => Math.round((x + Number.EPSILON) * 10 ** dp) / 10 ** dp;

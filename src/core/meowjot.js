@@ -1,6 +1,6 @@
 // Reads the CSV exported from Meowjot. Only date, type, category, tag and amount leave this module;
 // payee, note, bank and payment method are never returned, stored or synced.
-import { isValidISODate } from './prices.js';
+import { isValidISODate } from './dates.js';
 
 // RFC 4180 rows: quoted fields may hold commas, line breaks and doubled quotes.
 export function parseCsv(text) {

@@ -1,8 +1,7 @@
 // Record trades screen. Append-only: there is no delete; corrections are an opposite trade.
 import { DEFAULTS } from '../core/plan.js';
 import { deriveState, makeEvent } from '../core/events.js';
-import { signedTradeAmount, confirmReady, isBeforeStart } from '../core/portfolio.js';
-import { preStartMessage } from '../core/pricefmt.js';
+import { signedTradeAmount, confirmReady, isBeforeStart, preStartMessage } from '../core/portfolio.js';
 import { tradeUnits, navOn } from '../core/units.js';
 import { loadNavs } from '../storage/local.js';
 import { store } from '../store.js';
@@ -28,6 +27,10 @@ export function renderRecord(root) {
   const amount = el('input', { type: 'number', min: '0', step: 'any', placeholder: '3700' });
   const nav = el('input', { type: 'number', min: '0', step: 'any' });
   const units = el('input', { type: 'number', min: '0', step: 'any' });
+  // Rarely needed, so kept closed: the app works the units out from the NAV of the trade date.
+  const byHand = el('details', { className: 'by-hand' },
+    el('summary', { text: 'ใส่ NAV/หน่วยเอง' }),
+    el('div', { className: 'field-pair' }, field('NAV (ไม่บังคับ)', nav), field('จำนวนหน่วย (ไม่บังคับ)', units)));
   // What the app will count as units for this trade, before it is saved.
   const navs = loadNavs();
   const unitsNote = el('div', { className: 'note' });
@@ -38,7 +41,8 @@ export function renderRecord(root) {
     const hit = t.nav === null ? navOn(navs, t.fund, t.date) : null;
     unitsNote.textContent = u
       ? `ประมาณ ${Math.abs(u.units)} หน่วย${hit ? ` จาก NAV ${hit.value} ณ ${hit.date}` : ''}`
-      : t.nav === null && t.units === null ? 'เว้นว่างได้ แอปจะคิดหน่วยให้เมื่อมี NAV ของวันที่ซื้อขาย' : '';
+      : t.units !== null ? `ใช้ ${t.units} หน่วยตามที่กรอกเอง`
+        : t.nav === null ? 'แอปจะคิดจำนวนหน่วยให้เอง เมื่อมี NAV ของวันที่ซื้อขาย' : '';
   };
   const err = el('div', { className: 'error' });
   err.hidden = true;
@@ -74,6 +78,7 @@ export function renderRecord(root) {
     else if (unitsV === null || (unitsV !== undefined && unitsV <= 0)) msg = 'จำนวนหน่วยต้องเป็นตัวเลขมากกว่า 0 หรือเว้นว่าง';
     if (msg) {
       resetConfirm();
+      if (navV === null || navV <= 0 || unitsV === null || unitsV <= 0) byHand.open = true; // never complain about a hidden field
       err.textContent = msg;
       err.hidden = false;
       return;
@@ -104,8 +109,7 @@ export function renderRecord(root) {
       field('กองทุน', fund),
       el('div', { className: 'field-pair' }, field('วันที่', date), field('ซื้อ / ขาย', side)),
       field('จำนวนเงิน (บาท) กรอกเป็นเลขบวก', amount),
-      el('div', { className: 'field-pair' }, field('NAV (ไม่บังคับ)', nav), field('จำนวนหน่วย (ไม่บังคับ)', units)),
-      unitsNote),
+      unitsNote, byHand),
     saved,
     // Errors and the confirm summary sit with the button so they are never off-screen behind the fixed bar.
     el('div', { className: 'save-bar' }, save, confirmLine, err),
