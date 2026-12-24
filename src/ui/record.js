@@ -9,6 +9,7 @@ import { el, fmt, parseNum, today, field, arrowIcon } from './dom.js';
 import { makeItRain } from './rain.js';
 
 let flash = '';
+const SHOWN = 20; // newest trades listed at first; the rest are one tap away
 
 const fundName = (id) => {
   const f = DEFAULTS.funds.find((x) => x.id === id);
@@ -123,7 +124,7 @@ export function renderRecord(root) {
   if (trades.length === 0) {
     root.append(el('div', { className: 'note', text: 'ยังไม่มีรายการ' }));
   }
-  for (const { t } of trades) {
+  const tradeCard = ({ t }) => {
     const cls = t.amount > 0 ? 'buy' : 'sell';
     const card = el('div', { className: 'card' },
       el('div', { className: 'row' },
@@ -134,7 +135,18 @@ export function renderRecord(root) {
     if (Number.isFinite(t.nav)) extra.push(`NAV ${t.nav}`);
     if (Number.isFinite(t.units)) extra.push(`${t.units} หน่วย`);
     if (extra.length) card.append(el('div', { className: 'note', text: extra.join(' · ') }));
-    root.append(card);
+    return card;
+  };
+  root.append(...trades.slice(0, SHOWN).map(tradeCard));
+  if (trades.length > SHOWN) {
+    const more = el('button', { type: 'button', className: 'btn', text: `แสดงทั้งหมด ${trades.length} รายการ` });
+    more.addEventListener('click', () => {
+      const rest = trades.slice(SHOWN).map(tradeCard);
+      more.replaceWith(...rest);
+      rest[0].tabIndex = -1; // the button is gone: keep the reading position for keyboards and screen readers
+      rest[0].focus({ preventScroll: true });
+    });
+    root.append(more);
   }
   root.append(el('p', {
     className: 'note',

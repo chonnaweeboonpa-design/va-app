@@ -2,7 +2,7 @@
 import { deriveState, makeEvent } from '../core/events.js';
 import { parseMeowjot } from '../core/meowjot.js';
 import {
-  packImport, deriveMoney, importChanges, coveredRange, cycleDayOf, cycleFor, shiftCycle, cycleLabel, dateLabel, summarizeCycle,
+  packChanges, deriveMoney, importChanges, coveredRange, cycleDayOf, cycleFor, shiftCycle, cycleLabel, dateLabel, summarizeCycle,
 } from '../core/money.js';
 import { store } from '../store.js';
 import { el, fmt2, fileButton } from './dom.js';
@@ -141,7 +141,8 @@ function importSection(money) {
       const before = anchor;
       flash = 'นำเข้าแล้ว';
       anchor = null;
-      if (store.add(makeEvent('money', packImport(p)))) window.scrollTo(0, 0);
+      // Compared with what is stored now: a sync may have brought data since the file was opened.
+      if (store.addAll(packChanges(deriveMoney(store.events), p).map((data) => makeEvent('money', data)))) window.scrollTo(0, 0);
       else { flash = ''; anchor = before; }
     });
     cancel.addEventListener('click', () => out.replaceChildren());

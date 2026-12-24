@@ -180,14 +180,7 @@ function initGithubPanel() {
     sync();
   });
   // Sync after every add and import (not after replace, which would loop).
-  for (const name of ['add', 'merge']) {
-    const original = store[name].bind(store);
-    store[name] = (arg) => {
-      const ok = original(arg);
-      if (ok) sync();
-      return ok;
-    };
-  }
+  store.onLocalChange(() => sync());
   if (cfg && getToken()) sync();
   const auto = (reason) => { if (shouldAutoSync(reason, Date.now(), lastSyncAt)) sync(); };
   window.addEventListener('online', () => auto('online'));

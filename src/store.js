@@ -4,6 +4,7 @@ import { mergeEvents } from './core/events.js';
 
 const subscribers = [];
 const saveErrorListeners = [];
+const localChangeListeners = [];
 
 // True when `merged` holds an id that `current` lacks. Malformed entries are ignored.
 export function hasNewEvents(current, merged) {
@@ -23,26 +24,33 @@ function trySave(events) {
   }
 }
 
+// Save, then tell the screens, then whoever wants changes made on this device (sync).
+function commit(next) {
+  if (!trySave(next)) return false;
+  store.events = next;
+  for (const fn of subscribers) fn(next);
+  for (const fn of localChangeListeners) fn();
+  return true;
+}
+
 export const store = {
   events: loadLocal(),
   // Stamps a monotonic ts so clock skew between devices cannot order a later event before an earlier one.
   // Returns true when saved. On false nothing changed: no event kept, nobody notified except onSaveError.
   add(event) {
+    return this.addAll([event]);
+  },
+  // Like add(), for several events that are saved together or not at all.
+  addAll(events) {
     let maxTs = 0;
     for (const e of this.events) if (e && Number.isFinite(e.ts) && e.ts > maxTs) maxTs = e.ts;
-    const next = [...this.events, { ...event, ts: Math.max(Date.now(), maxTs + 1) }];
-    if (!trySave(next)) return false;
-    this.events = next;
-    for (const fn of subscribers) fn(this.events);
-    return true;
+    const ts = Math.max(Date.now(), maxTs + 1);
+    const next = [...this.events, ...events.map((e, i) => ({ ...e, ts: ts + i }))];
+    return commit(next);
   },
   // Adds the events of a backup that are not here yet; stored events always win. Returns like add().
   merge(events) {
-    const next = mergeEvents(this.events, events);
-    if (!trySave(next)) return false;
-    this.events = next;
-    for (const fn of subscribers) fn(this.events);
-    return true;
+    return commit(mergeEvents(this.events, events));
   },
   // Adopt an already-merged list (e.g. from sync) without creating events.
   // With { silent: true } subscribers are not notified (caller renders later). Throws when the save fails.
@@ -53,6 +61,10 @@ export const store = {
   },
   onSaveError(fn) {
     saveErrorListeners.push(fn);
+  },
+  // Called after add, addAll and merge, not after replace.
+  onLocalChange(fn) {
+    localChangeListeners.push(fn);
   },
   subscribe(fn) {
     subscribers.push(fn);

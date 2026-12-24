@@ -36,9 +36,9 @@ export function createGithubStore({ owner, repo, path = 'data.json', token, fetc
   };
 
   // Returns the response, or null when the network failed.
-  async function call(method, body) {
+  async function call(method, body, accept) {
     try {
-      const opts = { method, headers: body ? { ...headers, 'Content-Type': 'application/json' } : headers };
+      const opts = { method, headers: { ...headers, ...(body && { 'Content-Type': 'application/json' }), ...(accept && { Accept: accept }) } };
       if (method === 'GET') opts.cache = 'no-store'; // a cached copy has a stale sha and would fail the PUT
       if (body) opts.body = JSON.stringify(body);
       return await fetchImpl(url, opts);
@@ -47,21 +47,33 @@ export function createGithubStore({ owner, repo, path = 'data.json', token, fetc
     }
   }
 
-  // -> { status: 'ok', events, sha } | { status: 'offline'|'auth'|'error' }
-  async function fetchRemote() {
+  // The parsed file -> { status: 'ok', data, sha } | { status: 'missing'|'offline'|'auth'|'error' }
+  async function fetchFile() {
     const res = await call('GET');
     if (!res) return { status: 'offline' };
-    if (res.status === 404) return { status: 'ok', events: [], sha: undefined };
+    if (res.status === 404) return { status: 'missing' };
     if (!res.ok) return { status: statusFor(res.status) };
     try {
       const file = await res.json();
-      if (!file || typeof file.content !== 'string' || file.encoding === 'none') return { status: 'error' };
-      const parsed = JSON.parse(fromBase64(file.content));
-      if (!parsed || !Array.isArray(parsed.events)) return { status: 'error' };
-      return { status: 'ok', events: sanitizeEvents(parsed.events), sha: file.sha };
+      if (file.encoding !== 'none') return { status: 'ok', data: JSON.parse(fromBase64(file.content)), sha: file.sha };
+      // Over 1 MB GitHub leaves the content out; the raw form has it. Should the file change between
+      // the two requests, the older sha makes a later PUT fail with 409 and push() starts over.
+      const raw = await call('GET', undefined, 'application/vnd.github.raw+json');
+      if (!raw) return { status: 'offline' };
+      if (!raw.ok) return { status: statusFor(raw.status) };
+      return { status: 'ok', data: JSON.parse(await raw.text()), sha: file.sha };
     } catch {
       return { status: 'error' };
     }
+  }
+
+  // -> { status: 'ok', events, sha } | { status: 'offline'|'auth'|'error' }
+  async function fetchRemote() {
+    const file = await fetchFile();
+    if (file.status === 'missing') return { status: 'ok', events: [], sha: undefined };
+    if (file.status !== 'ok') return file;
+    if (!file.data || !Array.isArray(file.data.events)) return { status: 'error' };
+    return { status: 'ok', events: sanitizeEvents(file.data.events), sha: file.sha };
   }
 
   // Throws Error('github: auth' | 'github: offline' | 'github: error') on failure.
@@ -96,13 +108,8 @@ export function createGithubStore({ owner, repo, path = 'data.json', token, fetc
 
   // The parsed file, or null when it is missing or cannot be read. For files the app only reads.
   async function readJson() {
-    const res = valid ? await call('GET') : null;
-    if (!res || !res.ok) return null;
-    try {
-      return JSON.parse(fromBase64((await res.json()).content));
-    } catch {
-      return null;
-    }
+    const file = valid ? await fetchFile() : null;
+    return file && file.status === 'ok' ? file.data : null;
   }
 
   return { pull, push, readJson };

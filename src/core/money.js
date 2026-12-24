@@ -4,6 +4,7 @@ import { isValidISODate } from './dates.js';
 
 const DAY_MS = 864e5;
 const MAX_DAYS = 3700; // a longer range is treated as damaged data, so it can never hang the page
+const JOIN_DAYS = 7; // changed days this close together are stored as one import
 const MAX_GAP_DAYS = 3; // days without entries where two files meet
 const KINDS = ['spending', 'income'];
 const DEFAULT_CYCLE_DAY = 24;
@@ -77,16 +78,36 @@ export function deriveMoney(events) {
   };
 }
 
-// What importing `parsed` would change: days that already have data, and whether every total stays the same.
-export function importChanges(money, parsed) {
-  const days = daysBetween(parsed.from, parsed.to) + 1;
-  let replacedDays = 0;
-  for (let n = 0; n < days; n++) if (money.covered.has(addDays(parsed.from, n))) replacedDays += 1;
+// Days of the file that are new here or whose sums differ, in date order.
+function changedDays(money, parsed) {
   const next = sumRows(parsed.rows);
-  const now = sumRows(money.rows.filter((r) => r.date >= parsed.from && r.date <= parsed.to));
-  const identical = replacedDays === days && next.size === now.size
-    && [...next].every(([key, r]) => now.get(key)?.satang === r.satang);
-  return { replacedDays, identical };
+  const now = sumRows(money.rows);
+  const differs = new Set();
+  for (const [key, r] of next) if (now.get(key)?.satang !== r.satang) differs.add(r.date);
+  for (const [key, r] of now) if (!next.has(key)) differs.add(r.date);
+  const out = [];
+  for (let n = 0; n <= daysBetween(parsed.from, parsed.to); n++) {
+    const d = addDays(parsed.from, n);
+    if (!money.covered.has(d) || differs.has(d)) out.push(d);
+  }
+  return out;
+}
+
+// What importing `parsed` would change: days whose existing data is replaced, and whether nothing changes at all.
+export function importChanges(money, parsed) {
+  const days = changedDays(money, parsed);
+  return { replacedDays: days.filter((d) => money.covered.has(d)).length, identical: days.length === 0 };
+}
+
+// Data of the `money` events to store for a file: only its new or changed days. Files usually repeat
+// the whole history, and storing that again every month would outgrow the device and the sync.
+export function packChanges(money, parsed) {
+  const runs = [];
+  for (const d of changedDays(money, parsed)) {
+    const run = runs[runs.length - 1];
+    if (run && daysBetween(run.to, d) <= JOIN_DAYS) run.to = d; else runs.push({ from: d, to: d });
+  }
+  return runs.map(({ from, to }) => packImport({ from, to, rows: parsed.rows.filter((r) => r.date >= from && r.date <= to) }));
 }
 
 export function cycleDayOf(settings) {

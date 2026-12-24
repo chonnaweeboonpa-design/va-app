@@ -48,12 +48,7 @@ export function thinLabels(count, maxLabels) {
   const max = Math.floor(maxLabels);
   if (!(max >= 2)) return [0, count - 1];
   if (count <= max) return Array.from({ length: count }, (_, i) => i);
-  const step = Math.ceil((count - 1) / (max - 1));
-  const idx = [];
-  for (let i = count - 1; i >= 0; i -= step) idx.push(i);
-  idx.reverse();
-  idx[0] = 0;
-  return idx;
+  return Array.from({ length: max }, (_, i) => Math.round((i * (count - 1)) / (max - 1)));
 }
 
 function svg(tag, attrs = {}, text) {
