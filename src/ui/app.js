@@ -4,6 +4,7 @@ import { renderHome } from './home.js';
 import { renderBalances, balancesNavsArrived } from './balances.js';
 import { renderCheckin, navsArrived } from './checkin.js';
 import { renderMoney } from './money.js';
+import { renderPlan } from './moneyplan.js';
 import { renderRecord } from './record.js';
 import { renderDashboard } from './dashboard.js';
 import { renderDebtScreen } from './debt.js';
@@ -26,6 +27,7 @@ const SCREENS = [
   ['debt', 'หนี้', renderDebtScreen],
   ['settings', 'ตั้งค่า', renderSettings],
   ['balances', 'ยอดบัญชี', renderBalances, 'home'],
+  ['plan', 'แผนเงิน', renderPlan, 'money'],
   ['record', 'บันทึก', renderRecord, 'checkin'],
   ['dashboard', 'ภาพรวม', renderDashboard, 'checkin'],
 ];

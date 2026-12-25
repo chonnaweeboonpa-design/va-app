@@ -4,10 +4,12 @@ import { parseMeowjot } from '../core/meowjot.js';
 import {
   packChanges, deriveMoney, importChanges, coveredRange, cycleDayOf, cycleFor, shiftCycle, cycleLabel, dateLabel, summarizeCycle,
 } from '../core/money.js';
+import { derivePlan, budgetStatus } from '../core/moneyplan.js';
 import { store } from '../store.js';
 import { el, fmt2, fileButton } from './dom.js';
 import { donut, slotOf, positiveTotal } from './donut.js';
 import { moneyIcon, iconFor } from './moneyicons.js';
+import { moneyTabs } from './nav.js';
 
 const NOTICE = 'เครื่องมือคำนวณตามกฎที่คุณตั้งเอง ไม่ใช่คำแนะนำการลงทุน';
 const MAX_CSV_BYTES = 5 * 1024 * 1024;
@@ -104,6 +106,23 @@ function spendingCard(s, status) {
     status ? el('div', { className: 'note money-status', text: status }) : null, tabs, list);
 }
 
+// The shown cycle against the budgets as they are set now; null when none are.
+function budgetCard(s) {
+  const list = budgetStatus(derivePlan(store.events), s);
+  if (!list.length) return null;
+  const card = el('div', { className: 'card' }, el('strong', { text: 'เทียบกับงบที่ตั้งไว้ตอนนี้' }));
+  for (const b of list) {
+    const name = b.category || 'ไม่ระบุหมวด';
+    const text = b.left < 0 ? `เกิน ${fmt2(-b.left)}` : `เหลือ ${fmt2(b.left)}`;
+    const meter = el('div', { className: 'meter' }, el('span'));
+    meter.firstChild.style.width = `${Math.min(100, Math.max(0, (b.used / b.limit) * 100))}%`;
+    meter.setAttribute('aria-hidden', 'true'); // the text says the same
+    card.append(el('div', { className: 'budget' }, el('div', { className: 'row' }, el('span', { className: 'budget-name', text: name }), el('span', { text })),
+      meter, el('div', { className: 'note', text: `ใช้ ${fmt2(b.used)} จาก ${fmt2(b.limit)} บาท` })));
+  }
+  return card;
+}
+
 // Choose a file, see what it holds, then confirm.
 function importSection(money) {
   const out = el('div');
@@ -165,7 +184,7 @@ export function renderMoney(root) {
   const saved = el('div', { className: 'saved', text: flash });
   saved.setAttribute('role', 'status');
   flash = '';
-  root.append(head, saved);
+  root.append(head, moneyTabs('money'), saved);
   if (range) {
     const clamp = (d) => (d < range.first ? range.first : d > range.last ? range.last : d);
     const cycle = cycleFor(anchor === null ? range.last : clamp(anchor), day);
@@ -173,6 +192,8 @@ export function renderMoney(root) {
     const s = summarizeCycle(money, cycle);
     const prev = summarizeCycle(money, shiftCycle(cycle, -1, day));
     root.append(totalsCard(s), spendingCard(s, statusLine(s, prev, cycle, range)));
+    const budgets = budgetCard(s);
+    if (budgets) root.append(budgets);
   } else {
     root.append(el('div', { className: 'card' }, el('strong', { text: 'ยังไม่มีข้อมูล' }),
       el('div', { text: 'ส่งออกรายการจากแอป Meowjot เป็นไฟล์ CSV แล้วเลือกไฟล์นั้นที่ปุ่มด้านล่าง นำเข้าซ้ำได้ ยอดไม่นับซ้ำ' })));

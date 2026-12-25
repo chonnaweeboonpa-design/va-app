@@ -6,6 +6,8 @@ import { stepsFor, startMonthOf, defaultMode } from '../core/steps.js';
 import { checkinEventFor, nextCheckinEventAfter, tradedSince, tradesAfter } from '../core/portfolio.js';
 import { planSettingsFrom } from '../core/settings.js';
 import { deriveMoney, cycleDayOf, cycleLabel, suggestAvailable } from '../core/money.js';
+import { derivePlan, monthlyDebt, planAvailable } from '../core/moneyplan.js';
+import { deriveDebt } from '../core/debt.js';
 import { heldUnits, latestNav, unitValue, daysBetween } from '../core/units.js';
 import { loadNavs } from '../storage/local.js';
 import { store } from '../store.js';
@@ -442,18 +444,23 @@ export function renderCheckin(root) {
   const modeGroup = el('div', { className: 'field' }, modeLabel, modeBox);
   modeGroup.setAttribute('role', 'group');
   modeGroup.setAttribute('aria-labelledby', 'mode-label');
-  // Offers what the last finished cycle left over. It only fills the field; the owner still edits and saves.
+  // Offers what the money plan leaves and what the last finished cycle left over. They only fill the field;
+  // the owner still edits and saves.
+  const offers = el('div');
+  const offer = (amount, text) => {
+    const b = el('button', { type: 'button', className: 'btn', text: `${text} (${fmt(amount)} บาท)` });
+    b.dataset.dirty = '1';
+    b.addEventListener('click', () => { available.value = String(amount); update(); });
+    offers.append(b);
+  };
+  const planned = planAvailable(derivePlan(store.events), monthlyDebt(deriveDebt(store.events)), DEFAULTS.maxAvailable);
+  if (planned) offer(planned, 'ใช้ยอดตามแผนเงิน');
   const left = suggestAvailable(deriveMoney(store.events), cycleDayOf(state.settings), DEFAULTS.maxAvailable);
-  let useLeft = null;
-  if (left) {
-    useLeft = el('button', { type: 'button', className: 'btn', text: `ใช้ยอดคงเหลือรอบ ${cycleLabel(left.cycle)} (${fmt(left.amount)} บาท)` });
-    useLeft.dataset.dirty = '1';
-    useLeft.addEventListener('click', () => { available.value = String(left.amount); update(); });
-  }
+  if (left) offer(left.amount, `ใช้ยอดคงเหลือรอบ ${cycleLabel(left.cycle)}`);
   const form = el('div', { className: 'card form-card' },
     field('เดือน', month),
     modeGroup,
-    field(`เงินที่ใช้ได้เดือนนี้ (สูงสุด ${fmt(DEFAULTS.maxAvailable)} บาท)`, available, useLeft),
+    field(`เงินที่ใช้ได้เดือนนี้ (สูงสุด ${fmt(DEFAULTS.maxAvailable)} บาท)`, available, offers),
   );
   const entryLabel = el('span', { className: 'field-label', text: 'มูลค่าปัจจุบันของกองทุน' });
   entryLabel.id = 'entry-label';

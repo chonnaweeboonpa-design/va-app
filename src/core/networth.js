@@ -65,12 +65,18 @@ export function netByMonth(list) {
   return { months, net: months.map((m) => byMonth.get(m) ?? null) };
 }
 
+// Why a trimmed name for `what` cannot be used (Thai), or null.
+export function nameProblem(name, what) {
+  if (name === '' || name.length > MAX_NAME) return `กรุณาตั้งชื่อ${what} 1 ถึง ${MAX_NAME} ตัวอักษร`;
+  // Account numbers are often written with dashes, dots or spaces.
+  return /[0-9๐-๙]{6}/.test(name.replace(/[\s.\-–]/g, '')) ? 'ชื่อนี้มีเลขยาวคล้ายเลขบัญชี ใช้ชื่อเล่นแทน' : null;
+}
+
 // One account from the form (amount as typed) -> { account } or { error } (Thai).
 export function checkAccount({ id, name, kind, amount, reserve }) {
   const n = String(name ?? '').trim();
-  if (n === '' || n.length > MAX_NAME) return { error: `กรุณาตั้งชื่อบัญชี 1 ถึง ${MAX_NAME} ตัวอักษร` };
-  // Account numbers are often written with dashes, dots or spaces.
-  if (/[0-9๐-๙]{6}/.test(n.replace(/[\s.\-–]/g, ''))) return { error: 'ชื่อนี้มีเลขยาวคล้ายเลขบัญชี ใช้ชื่อเล่นแทน' };
+  const problem = nameProblem(n, 'บัญชี');
+  if (problem) return { error: problem };
   if (!KINDS.includes(kind)) return { error: 'กรุณาเลือกประเภท' };
   const value = readAmount(amount);
   if (value === null) return { error: `กรุณากรอกยอดของ ${n} เป็นตัวเลขตั้งแต่ 0 ขึ้นไป` };

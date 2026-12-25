@@ -2,7 +2,7 @@
 // Only same-origin requests are handled; api.github.com and every other origin pass through untouched.
 // All URLs are relative so the app works under a GitHub Pages sub-path (/<repo>/).
 const CACHE_PREFIX = 'va-app-';
-const CACHE_NAME = 'va-app-v36';
+const CACHE_NAME = 'va-app-v37';
 
 const PRECACHE = [
   './',
@@ -23,6 +23,7 @@ const PRECACHE = [
   './src/core/mascotmood.js',
   './src/core/meowjot.js',
   './src/core/money.js',
+  './src/core/moneyplan.js',
   './src/core/monthtasks.js',
   './src/core/navseries.js',
   './src/core/networth.js',
@@ -47,6 +48,7 @@ const PRECACHE = [
   './src/ui/home.js',
   './src/ui/money.js',
   './src/ui/moneyicons.js',
+  './src/ui/moneyplan.js',
   './src/ui/nav.js',
   './src/ui/navchart.js',
   './src/ui/networthchart.js',
